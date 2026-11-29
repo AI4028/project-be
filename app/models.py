@@ -59,6 +59,8 @@ class Kiosk(Base):
     previous_expires_at: Mapped[int | None] = mapped_column(BigInteger)
     active_session_id: Mapped[str | None] = mapped_column(String(36))
     last_seen_at: Mapped[int | None] = mapped_column(BigInteger)
+    # Where the Bluetooth boards stand (staff setup for three-board kiosk finding).
+    board_layout: Mapped[dict[str, Any] | None] = mapped_column(JSON)
     # Optimistic lock: concurrent writers can't both win; the loser retries (service.transact).
     version: Mapped[int] = mapped_column(Integer, default=1)
     __mapper_args__ = {"version_id_col": version}

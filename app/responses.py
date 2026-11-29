@@ -1,6 +1,6 @@
 ﻿"""Response contracts shared by HTTP endpoints and live events."""
 from typing import Any, Literal
-from pydantic import ConfigDict
+from pydantic import ConfigDict, Field
 from app.schemas import CamelModel, DiningOption
 
 
@@ -40,11 +40,21 @@ class StoreOut(CamelModel):
     inside_geofence: bool | None = None
 
 
+class BoardLayoutOut(CamelModel):
+    ab: float
+    ac: float
+    bc: float
+    c_side: Literal['left', 'right']
+    forward_heading: int
+    rssi_at_1m: dict[str, int] = Field(alias='rssiAt1m')
+
+
 class KioskOut(CamelModel):
     kiosk_id: str
     store_id: str
     name: str | None
     name_en: str | None
+    boards: BoardLayoutOut | None = None
 
 
 class TokenOut(CamelModel):

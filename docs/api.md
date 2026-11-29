@@ -29,7 +29,7 @@ Functions: [main.py](../app/main.py), [public.py](../app/routers/public.py).
 | `GET /stores` | `list_stores` | All stores, sorted by name, without menus. |
 | `GET /stores/nearby` | `nearby_stores` | Required `lat`, `lng`; optional `radiusM` (default 2000, range 1–20000). Stores without menus, nearest first, with `distanceM` and `insideGeofence`. |
 | `GET /stores/{store_id}` | `get_store` | One store with accessibility info, ordering methods, kiosk features and indoor directions. |
-| `GET /kiosks/{kiosk_id}` | `get_kiosk` | `kioskId`, `storeId`, `name`, `nameEn`. |
+| `GET /kiosks/{kiosk_id}` | `get_kiosk` | `kioskId`, `storeId`, `name`, `nameEn`, `boards` (the Bluetooth board layout from `PUT /kiosk/boards`, or `null`). |
 
 Nearby search accepts latitude −90 to 90 and longitude −180 to 180.
 It uses the location sent by the client; it does not track the phone.
@@ -100,6 +100,7 @@ Functions: [kiosk.py](../app/routers/kiosk.py). Kiosk auth required.
 | `POST /kiosk/sessions/{session_id}/resolve-help` | `help_handled` | No body → clears this kiosk's help request; returns `help_resolved` event. |
 | `POST /kiosk/sessions/{session_id}/end` | `end_phone_session` | No body → disconnects this kiosk's phone; returns `ended` event. |
 | `PUT /kiosk/menu/{item_id}/availability` | `set_availability` | `{"available":false}` → marks an item sold out; returns `itemId`, `available`. `true` restores it. |
+| `PUT /kiosk/boards` | `set_boards` | Staff save where the three Bluetooth boards stand: `{"ab":4,"ac":3.6,"bc":3.2,"cSide":"right","forwardHeading":40,"rssiAt1m":{"a":-59,"b":-61,"c":-60}}`. Distances are in metres between boards: kiosk–B, kiosk–C and B–C. `cSide` is C's side when you stand at the kiosk facing B, and `forwardHeading` is the compass heading of that direction. The boards must form a triangle (`400 boards-not-a-triangle` otherwise). Returns the saved layout; phones read it from `GET /kiosks/{id}`. |
 | `PUT /kiosk/ordering` | `set_ordering` | `{"paused":true}` → pauses phone ordering for the kiosk's store; returns `storeId`, `orderingPaused`. New pairings and order submits get `409 ordering-paused`; menus stay visible and an already-sent order still replays. Store responses include `orderingPaused`. |
 
 Order flow: `submitted → accepted → preparing → ready → picked_up`.
