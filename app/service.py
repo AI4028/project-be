@@ -19,6 +19,7 @@ from sqlalchemy.orm.exc import StaleDataError
 
 from app import config
 from app.errors import AppError
+from app.schemas import DiningOption
 from app.logic import (
     STATUS_TIME_FIELD,
     build_order_lines,
@@ -213,7 +214,8 @@ def sync_cart(db: Session, device: Device, session_id: str, items: Any, now: int
 
 def submit_order(
     db: Session, device: Device, session_id: str, items: Any, payment_method: str, note: str, now: int,
-    quote_id: str | None = None, request_key: str | None = None, *, simulate_payment: bool = False,
+    quote_id: str | None = None, request_key: str | None = None, *,
+    simulate_payment: bool = False, dining_option: DiningOption | None = None,
 ) -> dict[str, Any]:
     if payment_method not in config.PAYMENT_METHODS:
         raise AppError("bad-payment-method", f"paymentMethod must be one of: {', '.join(config.PAYMENT_METHODS)}.")
@@ -225,6 +227,8 @@ def submit_order(
     details = {"items": items, "paymentMethod": payment_method, "note": note, "quoteId": quote_id}
     if simulate_payment:
         details["simulatePayment"] = True
+    if dining_option is not None:
+        details["diningOption"] = dining_option
     fingerprint = hashlib.sha256(json.dumps(
         details,
         sort_keys=True, separators=(",", ":"), ensure_ascii=False,
@@ -268,6 +272,7 @@ def submit_order(
             summary=summary,
             note=note.strip(),
             payment_method=payment_method,
+            dining_option=dining_option,
             simulated_approved_amount=total if simulate_payment else None,
             status="submitted",
             created_at=now,
@@ -284,6 +289,7 @@ def submit_order(
             "ordered", session.kiosk_id, now, sessionId=session.id, storeId=session.store_id, orderId=order.id,
             orderNumber=order.order_number, total=total, summary=summary, lines=lines, status="submitted",
             simulatedApprovedAmount=order.simulated_approved_amount,
+            diningOption=order.dining_option,
             paymentMethod=payment_method, note=order.note, createdAtMs=order.created_at, updatedAtMs=order.updated_at,
         )
         if request_key:
@@ -424,6 +430,7 @@ def order_dict(order: Order) -> dict[str, Any]:
         "lines": order.lines,
         "note": order.note,
         "paymentMethod": order.payment_method,
+        "diningOption": order.dining_option,
         "simulatedApprovedAmount": order.simulated_approved_amount,
         "createdAtMs": order.created_at,
         "updatedAtMs": order.updated_at,
@@ -548,6 +555,25 @@ def set_ordering_paused(db: Session, kiosk: Kiosk, paused: bool) -> dict[str, An
             raise AppError("store-not-found", "Store not found.")
         store.ordering_paused = paused
         return {"storeId": store.id, "orderingPaused": paused}
+
+    return transact(db, run)
+
+
+def set_board_layout(db: Session, kiosk: Kiosk, layout: dict[str, Any]) -> dict[str, Any]:
+    """Staff save the kiosk's Bluetooth board layout (distances, forward heading, calibration)."""
+    a, b, c = sorted((layout["ab"], layout["ac"], layout["bc"]))
+    s = (a + b + c) / 2
+    # Heron: a real triangle with at least 1 m² of area, not three boards in a line.
+    if a + b <= c or s * (s - a) * (s - b) * (s - c) < 1:
+        raise AppError("boards-not-a-triangle", "The three boards must form a triangle, not a line.")
+
+    def run() -> dict[str, Any]:
+        row = db.scalar(select(Kiosk).where(Kiosk.id == kiosk.id)
+                        .with_for_update().execution_options(populate_existing=True))
+        if row is None:
+            raise AppError("kiosk-not-found", "Kiosk not found.")
+        row.board_layout = layout
+        return layout
 
     return transact(db, run)
 

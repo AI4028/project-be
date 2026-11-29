@@ -112,12 +112,40 @@ def test_full_flow_with_live_updates(env):
 
     mine = env.client.get(f"/orders/{order['orderId']}", headers=phone).json()
     assert mine["status"] == "ready"
+    assert mine["diningOption"] is None
     assert mine["lines"][0]["name"] == "아메리카노"
     error(env.client.get(f"/orders/{order['orderId']}", headers=new_phone(env)), 404, "order-not-found")
 
     queue = env.client.get("/kiosk/orders", headers=env.kiosk).json()
     assert [o["orderNumber"] for o in queue] == [1]
     assert env.client.get("/kiosk/session", headers=env.kiosk).json() is None, "kiosk is free after the order"
+
+
+@pytest.mark.parametrize("dining_option", ["dine_in", "takeaway"])
+def test_dining_option_reaches_staff_and_survives_order_retry(env, dining_option):
+    phone, session_id = connected(env)
+    url = f"/sessions/{session_id}/order"
+    headers = {**phone, "Idempotency-Key": f"order:{session_id}"}
+    body = {"items": AMERICANO, "diningOption": dining_option}
+    error(env.client.post(url, headers=headers, json={**body, "diningOption": "unknown"}), 400, "bad-request")
+
+    with env.client.websocket_connect(f"/ws/kiosk?token={env.kiosk_key}") as staff:
+        response = env.client.post(url, headers=headers, json=body)
+        assert response.status_code == 201, response.text
+        order = response.json()
+        assert order["diningOption"] == dining_option
+        assert staff.receive_json()["diningOption"] == dining_option
+
+    replay = env.client.post(url, headers=headers, json=body)
+    assert replay.status_code == 201
+    assert replay.json()["orderId"] == order["orderId"]
+    assert replay.json()["diningOption"] == dining_option
+    changed = "dine_in" if dining_option == "takeaway" else "takeaway"
+    error(env.client.post(url, headers=headers, json={**body, "diningOption": changed}), 409, "idempotency-conflict")
+
+    orders = env.client.get("/kiosk/state", headers=env.kiosk).json()["orders"]
+    assert [(entry["orderId"], entry["diningOption"]) for entry in orders] == [(order["orderId"], dining_option)]
+    assert env.client.get(f"/orders/{order['orderId']}", headers=phone).json()["diningOption"] == dining_option
 
 
 def test_order_numbers_count_up_and_restart_each_korean_day(env):
@@ -516,3 +544,34 @@ def test_preorder_help_is_visible_to_its_paired_kiosk_until_acknowledged(env):
     assert env.client.get(path, headers=phone).json()["helpState"] == "acknowledged"
     assert env.client.post(f"{path}/help", headers=phone).status_code == 200
     assert env.client.get(path, headers=phone).json()["helpState"] == "sent"
+
+
+BOARDS = {"ab": 4, "ac": 3.6, "bc": 3.2, "cSide": "right", "forwardHeading": 40,
+          "rssiAt1m": {"a": -59, "b": -61, "c": -60}}
+
+
+def test_staff_save_the_board_layout_and_phones_read_it(env):
+    assert env.client.get("/kiosks/GK01").json()["boards"] is None
+    res = env.client.put("/kiosk/boards", json=BOARDS, headers=env.kiosk)
+    assert res.status_code == 200, res.text
+    assert res.json() == BOARDS
+    # Phones read it without a kiosk key, from the kiosk id they hear (LKGK01…).
+    assert env.client.get("/kiosks/GK01").json()["boards"] == BOARDS
+    # Saving again replaces it; another kiosk's layout is separate.
+    moved = {**BOARDS, "cSide": "left", "forwardHeading": 300}
+    assert env.client.put("/kiosk/boards", json=moved, headers=env.kiosk).json() == moved
+    assert env.client.get("/kiosks/GK01").json()["boards"] == moved
+    assert env.client.get("/kiosks/XK01").json()["boards"] is None
+
+
+def test_board_layout_is_checked_and_needs_the_kiosk_key(env):
+    assert env.client.put("/kiosk/boards", json=BOARDS).status_code == 401
+    in_a_line = {**BOARDS, "ab": 4, "ac": 2, "bc": 2}
+    error(env.client.put("/kiosk/boards", json=in_a_line, headers=env.kiosk), 400, "boards-not-a-triangle")
+    impossible = {**BOARDS, "ab": 1, "ac": 1, "bc": 5}
+    error(env.client.put("/kiosk/boards", json=impossible, headers=env.kiosk), 400, "boards-not-a-triangle")
+    too_close = {**BOARDS, "ab": 0.5}
+    assert env.client.put("/kiosk/boards", json=too_close, headers=env.kiosk).status_code == 400
+    bad_heading = {**BOARDS, "forwardHeading": 360}
+    assert env.client.put("/kiosk/boards", json=bad_heading, headers=env.kiosk).status_code == 400
+    assert env.client.get("/kiosks/GK01").json()["boards"] is None

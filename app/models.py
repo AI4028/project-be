@@ -59,6 +59,8 @@ class Kiosk(Base):
     previous_expires_at: Mapped[int | None] = mapped_column(BigInteger)
     active_session_id: Mapped[str | None] = mapped_column(String(36))
     last_seen_at: Mapped[int | None] = mapped_column(BigInteger)
+    # Where the Bluetooth boards stand (staff setup for three-board kiosk finding).
+    board_layout: Mapped[dict[str, Any] | None] = mapped_column(JSON)
     # Optimistic lock: concurrent writers can't both win; the loser retries (service.transact).
     version: Mapped[int] = mapped_column(Integer, default=1)
     __mapper_args__ = {"version_id_col": version}
@@ -130,6 +132,7 @@ class Order(Base):
     note: Mapped[str] = mapped_column(Text, default="")
     simulated_approved_amount: Mapped[int | None] = mapped_column(Integer)
     payment_method: Mapped[str] = mapped_column(String(16))
+    dining_option: Mapped[str | None] = mapped_column(String(16))
     # submitted | accepted | preparing | ready | picked_up | cancelled
     status: Mapped[str] = mapped_column(String(16))
     created_at: Mapped[int] = mapped_column(BigInteger)

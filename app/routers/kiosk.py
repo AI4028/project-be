@@ -8,7 +8,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Request
 from starlette.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
-from app.responses import AvailabilityOut, OrderingOut, Ended, HelpEvent, OrderEvent, OrderOut, SessionOut, TokenOut
+from app.responses import AvailabilityOut, BoardLayoutOut, OrderingOut, Ended, HelpEvent, OrderEvent, OrderOut, SessionOut, TokenOut
 from app import config, menu_photos, service
 from app.errors import AppError
 from app.auth import current_kiosk
@@ -16,7 +16,7 @@ from app.clock import get_now
 from app.db import get_db
 from app.models import Kiosk
 from app.realtime import hub
-from app.schemas import AvailabilityIn, OrderingIn, StatusIn
+from app.schemas import AvailabilityIn, BoardLayoutIn, OrderingIn, StatusIn
 from app.responses import KioskState
 from app.routers.public import read_store
 
@@ -145,3 +145,11 @@ def set_ordering(
     result = service.set_ordering_paused(db, kiosk, body.paused)
     background.add_task(hub.send, f"store:{kiosk.store_id}", {"type": "ordering", **result})
     return result
+
+
+@router.put("/boards", response_model=BoardLayoutOut, response_model_exclude_unset=True)
+def set_boards(
+    body: BoardLayoutIn, kiosk: Kiosk = Depends(current_kiosk), db: Session = Depends(get_db)
+) -> dict[str, Any]:
+    """Save where this kiosk's three Bluetooth boards stand. Phones read it from `GET /kiosks/{id}`."""
+    return service.set_board_layout(db, kiosk, body.model_dump(by_alias=True))

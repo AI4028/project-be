@@ -83,8 +83,9 @@ def get_store(store_id: str, db: Session = Depends(get_db)) -> dict[str, Any]:
 
 @router.get("/kiosks/{kiosk_id}", response_model=KioskOut, response_model_exclude_unset=True)
 def get_kiosk(kiosk_id: str, db: Session = Depends(get_db)) -> dict[str, Any]:
-    """Kiosk name, e.g. to read aloud before pairing."""
+    """Kiosk name, e.g. to read aloud before pairing, and its Bluetooth board layout."""
     kiosk = db.get(Kiosk, kiosk_id)
     if kiosk is None:
         raise AppError("kiosk-not-found", "Kiosk not found.")
-    return {"kioskId": kiosk.id, "storeId": kiosk.store_id, "name": kiosk.name, "nameEn": kiosk.name_en}
+    return {"kioskId": kiosk.id, "storeId": kiosk.store_id, "name": kiosk.name, "nameEn": kiosk.name_en,
+            "boards": kiosk.board_layout}
