@@ -1,7 +1,7 @@
 ﻿"""Response contracts shared by HTTP endpoints and live events."""
 from typing import Any, Literal
-from pydantic import ConfigDict
-from app.schemas import CamelModel
+from pydantic import ConfigDict, Field
+from app.schemas import CamelModel, DiningOption
 
 
 class DeviceOut(CamelModel):
@@ -40,11 +40,21 @@ class StoreOut(CamelModel):
     inside_geofence: bool | None = None
 
 
+class BoardLayoutOut(CamelModel):
+    ab: float
+    ac: float
+    bc: float
+    c_side: Literal['left', 'right']
+    forward_heading: int
+    rssi_at_1m: dict[str, int] = Field(alias='rssiAt1m')
+
+
 class KioskOut(CamelModel):
     kiosk_id: str
     store_id: str
     name: str | None
     name_en: str | None
+    boards: BoardLayoutOut | None = None
 
 
 class TokenOut(CamelModel):
@@ -107,6 +117,7 @@ class OrderOut(CamelModel):
     note: str
     simulated_approved_amount: int | None = None
     payment_method: Literal['counter', 'kiosk', 'card', 'kakaopay', 'tosspay', 'naverpay']
+    dining_option: DiningOption | None = None
     created_at_ms: int
     updated_at_ms: int
     help_state: Literal['idle', 'sent', 'acknowledged'] = 'idle'
@@ -140,6 +151,7 @@ class Ordered(Event):
     status: Literal['submitted']
     simulated_approved_amount: int | None = None
     payment_method: Literal['counter', 'kiosk', 'card', 'kakaopay', 'tosspay', 'naverpay']
+    dining_option: DiningOption | None = None
     note: str
     created_at_ms: int | None = None
     updated_at_ms: int | None = None

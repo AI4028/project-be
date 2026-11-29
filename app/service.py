@@ -19,6 +19,7 @@ from sqlalchemy.orm.exc import StaleDataError
 
 from app import config
 from app.errors import AppError
+from app.schemas import DiningOption
 from app.logic import (
     STATUS_TIME_FIELD,
     build_order_lines,
@@ -75,6 +76,8 @@ def _own_active_session(db: Session, device: Device, session_id: str, now: int) 
         raise AppError("not-your-session", "This connection belongs to someone else.")
     if session.status != "active" or _is_idle(session, now):
         raise AppError("session-expired", "The connection ended. Please reconnect to the kiosk.")
+    if session.kiosk_id is None:
+        raise AppError("kiosk-pairing-required", "Connect to a kiosk before starting an order.")
     return session
 
 
@@ -188,57 +191,6 @@ def connect_to_kiosk(db: Session, device: Device, kiosk_id: Any, token: Any, now
     return transact(db, run)
 
 
-def start_store_session(db: Session, device: Device, store_id: str, now: int, *, items: list | None = None) -> dict[str, Any]:
-    """Give the phone its own cart without entering the kiosk's active-session slot."""
-    def run() -> dict[str, Any]:
-        store = db.get(Store, store_id, populate_existing=True, with_for_update=True)
-        if store is None:
-            raise AppError("store-not-found", "Store not found.")
-        if store.ordering_paused:
-            raise AppError("ordering-paused", "This store is not taking phone orders right now.")
-        staff_terminal = db.scalar(select(Kiosk.id).where(
-            Kiosk.store_id == store_id, Kiosk.api_key_hash.is_not(None),
-        ).limit(1))
-        if staff_terminal is None:
-            raise AppError("ordering-unavailable", "This store is not set up to receive phone orders.")
-        # Validate and price a replacement before accepting the destination cart.
-        cart = None
-        if items is not None:
-            if not items:
-                raise AppError("bad-request", "Choose an item before switching stores.")
-            cart = _cart_for(db, store_id, items)
-            cart["quoteId"] = str(uuid.uuid4())
-        existing = db.scalar(select(KioskSession).where(
-            KioskSession.device_id == device.id,
-            KioskSession.store_id == store_id,
-            KioskSession.kiosk_id.is_(None),
-            KioskSession.status == "active",
-        ).with_for_update().execution_options(populate_existing=True))
-        if existing is not None:
-            if not _is_idle(existing, now):
-                if cart is not None:
-                    existing.cart = cart
-                existing.last_active_at = now
-                return session_dict(existing)
-            existing.status = "expired"
-            existing.ended_at = now
-            db.flush()
-        session = KioskSession(
-            id=str(uuid.uuid4()),
-            store_id=store_id,
-            device_id=device.id,
-            status="active",
-            created_at=now,
-            last_active_at=now,
-            help_requested=False,
-            cart=cart or {"lines": [], "total": 0, "summary": ""},
-        )
-        db.add(session)
-        return session_dict(session)
-
-    return transact(db, run)
-
-
 # ---------- phone: server-priced cart ----------
 
 
@@ -262,7 +214,8 @@ def sync_cart(db: Session, device: Device, session_id: str, items: Any, now: int
 
 def submit_order(
     db: Session, device: Device, session_id: str, items: Any, payment_method: str, note: str, now: int,
-    quote_id: str | None = None, request_key: str | None = None, *, simulate_payment: bool = False,
+    quote_id: str | None = None, request_key: str | None = None, *,
+    simulate_payment: bool = False, dining_option: DiningOption | None = None,
 ) -> dict[str, Any]:
     if payment_method not in config.PAYMENT_METHODS:
         raise AppError("bad-payment-method", f"paymentMethod must be one of: {', '.join(config.PAYMENT_METHODS)}.")
@@ -274,6 +227,8 @@ def submit_order(
     details = {"items": items, "paymentMethod": payment_method, "note": note, "quoteId": quote_id}
     if simulate_payment:
         details["simulatePayment"] = True
+    if dining_option is not None:
+        details["diningOption"] = dining_option
     fingerprint = hashlib.sha256(json.dumps(
         details,
         sort_keys=True, separators=(",", ":"), ensure_ascii=False,
@@ -296,8 +251,6 @@ def submit_order(
         lines, total = build_order_lines(store_menu(db, session.store_id, lock=True), items)
         if db.get(Store, session.store_id).ordering_paused:
             raise AppError("ordering-paused", "This store is not taking phone orders right now.")
-        if session.kiosk_id is None and (not quote_id or not request_key):
-            raise AppError("price-changed", "Review a current quote before sending an order.")
         if quote_id is not None and (session.cart.get("quoteId") != quote_id
                                     or session.cart.get("lines") != lines or session.cart.get("total") != total):
             raise AppError("price-changed", "Refresh the cart and confirm its current price before ordering.")
@@ -319,6 +272,7 @@ def submit_order(
             summary=summary,
             note=note.strip(),
             payment_method=payment_method,
+            dining_option=dining_option,
             simulated_approved_amount=total if simulate_payment else None,
             status="submitted",
             created_at=now,
@@ -335,6 +289,7 @@ def submit_order(
             "ordered", session.kiosk_id, now, sessionId=session.id, storeId=session.store_id, orderId=order.id,
             orderNumber=order.order_number, total=total, summary=summary, lines=lines, status="submitted",
             simulatedApprovedAmount=order.simulated_approved_amount,
+            diningOption=order.dining_option,
             paymentMethod=payment_method, note=order.note, createdAtMs=order.created_at, updatedAtMs=order.updated_at,
         )
         if request_key:
@@ -475,6 +430,7 @@ def order_dict(order: Order) -> dict[str, Any]:
         "lines": order.lines,
         "note": order.note,
         "paymentMethod": order.payment_method,
+        "diningOption": order.dining_option,
         "simulatedApprovedAmount": order.simulated_approved_amount,
         "createdAtMs": order.created_at,
         "updatedAtMs": order.updated_at,
@@ -599,6 +555,25 @@ def set_ordering_paused(db: Session, kiosk: Kiosk, paused: bool) -> dict[str, An
             raise AppError("store-not-found", "Store not found.")
         store.ordering_paused = paused
         return {"storeId": store.id, "orderingPaused": paused}
+
+    return transact(db, run)
+
+
+def set_board_layout(db: Session, kiosk: Kiosk, layout: dict[str, Any]) -> dict[str, Any]:
+    """Staff save the kiosk's Bluetooth board layout (distances, forward heading, calibration)."""
+    a, b, c = sorted((layout["ab"], layout["ac"], layout["bc"]))
+    s = (a + b + c) / 2
+    # Heron: a real triangle with at least 1 m² of area, not three boards in a line.
+    if a + b <= c or s * (s - a) * (s - b) * (s - c) < 1:
+        raise AppError("boards-not-a-triangle", "The three boards must form a triangle, not a line.")
+
+    def run() -> dict[str, Any]:
+        row = db.scalar(select(Kiosk).where(Kiosk.id == kiosk.id)
+                        .with_for_update().execution_options(populate_existing=True))
+        if row is None:
+            raise AppError("kiosk-not-found", "Kiosk not found.")
+        row.board_layout = layout
+        return layout
 
     return transact(db, run)
 
