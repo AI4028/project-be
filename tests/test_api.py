@@ -544,3 +544,34 @@ def test_preorder_help_is_visible_to_its_paired_kiosk_until_acknowledged(env):
     assert env.client.get(path, headers=phone).json()["helpState"] == "acknowledged"
     assert env.client.post(f"{path}/help", headers=phone).status_code == 200
     assert env.client.get(path, headers=phone).json()["helpState"] == "sent"
+
+
+BOARDS = {"ab": 4, "ac": 3.6, "bc": 3.2, "cSide": "right", "forwardHeading": 40,
+          "rssiAt1m": {"a": -59, "b": -61, "c": -60}}
+
+
+def test_staff_save_the_board_layout_and_phones_read_it(env):
+    assert env.client.get("/kiosks/GK01").json()["boards"] is None
+    res = env.client.put("/kiosk/boards", json=BOARDS, headers=env.kiosk)
+    assert res.status_code == 200, res.text
+    assert res.json() == BOARDS
+    # Phones read it without a kiosk key, from the kiosk id they hear (LKGK01…).
+    assert env.client.get("/kiosks/GK01").json()["boards"] == BOARDS
+    # Saving again replaces it; another kiosk's layout is separate.
+    moved = {**BOARDS, "cSide": "left", "forwardHeading": 300}
+    assert env.client.put("/kiosk/boards", json=moved, headers=env.kiosk).json() == moved
+    assert env.client.get("/kiosks/GK01").json()["boards"] == moved
+    assert env.client.get("/kiosks/XK01").json()["boards"] is None
+
+
+def test_board_layout_is_checked_and_needs_the_kiosk_key(env):
+    assert env.client.put("/kiosk/boards", json=BOARDS).status_code == 401
+    in_a_line = {**BOARDS, "ab": 4, "ac": 2, "bc": 2}
+    error(env.client.put("/kiosk/boards", json=in_a_line, headers=env.kiosk), 400, "boards-not-a-triangle")
+    impossible = {**BOARDS, "ab": 1, "ac": 1, "bc": 5}
+    error(env.client.put("/kiosk/boards", json=impossible, headers=env.kiosk), 400, "boards-not-a-triangle")
+    too_close = {**BOARDS, "ab": 0.5}
+    assert env.client.put("/kiosk/boards", json=too_close, headers=env.kiosk).status_code == 400
+    bad_heading = {**BOARDS, "forwardHeading": 360}
+    assert env.client.put("/kiosk/boards", json=bad_heading, headers=env.kiosk).status_code == 400
+    assert env.client.get("/kiosks/GK01").json()["boards"] is None

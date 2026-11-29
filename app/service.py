@@ -559,6 +559,25 @@ def set_ordering_paused(db: Session, kiosk: Kiosk, paused: bool) -> dict[str, An
     return transact(db, run)
 
 
+def set_board_layout(db: Session, kiosk: Kiosk, layout: dict[str, Any]) -> dict[str, Any]:
+    """Staff save the kiosk's Bluetooth board layout (distances, forward heading, calibration)."""
+    a, b, c = sorted((layout["ab"], layout["ac"], layout["bc"]))
+    s = (a + b + c) / 2
+    # Heron: a real triangle with at least 1 m² of area, not three boards in a line.
+    if a + b <= c or s * (s - a) * (s - b) * (s - c) < 1:
+        raise AppError("boards-not-a-triangle", "The three boards must form a triangle, not a line.")
+
+    def run() -> dict[str, Any]:
+        row = db.scalar(select(Kiosk).where(Kiosk.id == kiosk.id)
+                        .with_for_update().execution_options(populate_existing=True))
+        if row is None:
+            raise AppError("kiosk-not-found", "Kiosk not found.")
+        row.board_layout = layout
+        return layout
+
+    return transact(db, run)
+
+
 def update_menu_item(db: Session, store_id: str, item_id: str, changes: dict[str, Any]) -> dict[str, Any]:
     def run() -> dict[str, Any]:
         store = db.scalar(select(Store).where(Store.id == store_id)
