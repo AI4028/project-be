@@ -111,7 +111,7 @@ def test_full_flow_with_live_updates(env):
         conn = res.json()
         assert conn["type"] == "connected"
         assert conn["kioskName"] == "키오스크 1"
-        assert conn["storeName"] == "GIST 카페 (데모)"
+        assert conn["storeName"] == "GIST 카페 이든"
         assert kiosk_ws.receive_json()["type"] == "connected"
         session_id = conn["sessionId"]
 
@@ -381,7 +381,9 @@ def test_store_pickup_location_and_photos(env):
     assert (info["phone"], info["hours"], info["hoursEn"]) == ("062-715-0000", "09:00–21:00", "9 AM – 9 PM")
     listed = {s["storeId"]: s for s in env.client.get("/stores").json()}
     assert listed["photo-cafe"]["imageUrl"] == "https://example.com/store.jpg"
-    assert listed["gist-cafe"]["imageUrl"] is None
+    assert listed["gist-cafe"]["imageUrl"] == "/media/stores/gist-cafe-eden.png"
+    photo = env.client.get(listed["gist-cafe"]["imageUrl"])
+    assert photo.status_code == 200 and photo.headers["content-type"] == "image/png"
 
     # Photos are served from media/; seed files must point at real files there.
     assert env.client.get("/media/README.md").status_code == 200
