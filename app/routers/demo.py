@@ -1,7 +1,7 @@
 """Demo shortcuts for browsers that can't read the kiosk's Bluetooth broadcast.
 
 - GET /kiosks/{id}/token: the current pairing token, as if heard over Bluetooth.
-- POST /proximity -> /ws/proximity: beacon distances from hardware/bt_bridge.py.
+- POST /proximity -> /ws/proximity: relays a beacon distance reading to listeners.
 
 The token route skips the "phone is at the kiosk" proof, so everything here
 is 404 (WebSocket closes 4404) unless DEMO_MODE=1.

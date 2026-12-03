@@ -1,9 +1,9 @@
 # Galjido Backend
 
-FastAPI backend for Galjido (갈지도): accessible store info and phone-based kiosk ordering.
+FastAPI backend for Galjido (갈지도): accessible store information and ordering
+from your own phone, for blind, low-vision and physically disabled customers.
 
-A phone finds a kiosk over Bluetooth, pairs with it, and orders from an
-accessible phone screen. The kiosk shows the cart and the order live.
+The app lives in [project-fe](https://github.com/AI4028/project-fe).
 
 ## Quickstart
 
@@ -18,14 +18,15 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
 ```
 
-- `scripts.seed` loads the demo cafe (menu, accessibility info, kiosk GK01).
-- Development also loads three sample stores from the v4 wireframe. Locally run `python -m scripts.seed --missing-only seed/development-stores.json`. Coordinates, daily hours and accessibility details are examples for QA. Ongi has three coffee drinks, two tea/non-coffee drinks and two breads. The latte supports oat milk (+₩600) and decaf (+₩700). Venue addresses and menu descriptions support optional English translations. The frontend uses the supplied thumbnails and listed hours. To accept orders in a sample store, provision its staff terminal once with `scripts.create_kiosk` (OR01, MB01 or CB01) and use the issued key in the kiosk. Existing stores and kiosk keys are preserved on development deployments.
-- `scripts.create_kiosk` prints the kiosk key once. Save it.
+- `scripts.seed` loads the demo cafe with its menu, accessibility details and kiosk `GK01`.
+  Add the three sample stores with `--missing-only seed\development-stores.json`.
+- `scripts.create_kiosk` prints the kiosk key once. Save it; the staff screen asks for it.
 - Data lives in `galjido.db` (SQLite). Delete it to start over.
+- Settings come from environment variables; see [.env.example](.env.example).
 
 Open http://127.0.0.1:8000/docs to try every endpoint.
 
-Tests:
+## Tests
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest
@@ -41,31 +42,36 @@ $env:TEST_DATABASE_URL = "postgresql+psycopg://postgres:postgres@127.0.0.1:5432/
 
 ## How it works
 
-1. The kiosk calls `POST /kiosk/heartbeat` every ~30 s and broadcasts the token over Bluetooth. Tokens expire after 60 s.
-2. The phone hears it and calls `POST /sessions`. Only a phone at the kiosk knows a fresh token.
-3. The phone sends its cart. The server prices it from the real menu and the kiosk updates live.
-4. The phone places the order and gets a daily number (#1, #2, ... reset at midnight KST).
-5. Staff move it through `accepted → preparing → ready → picked_up`. The phone hears each step.
+1. The phone registers anonymously and finds a store by search, map or location.
+2. It opens a cart for that store, or pairs with the kiosk using the token the
+   kiosk broadcasts over Bluetooth. Tokens expire after 60 s, so only a phone at
+   the kiosk can pair.
+3. The server prices every cart from the real menu and returns a quote. Staff see
+   the cart live.
+4. The phone confirms the quote and places the order. It gets a daily number
+   (#1, #2, ... reset at midnight KST).
+5. Staff move the order through `accepted → preparing → ready → picked_up`, and
+   the phone hears each step.
 
 ## Structure
 
 ```text
 app/          FastAPI app
-  routers/    public, phone, kiosk, ws, demo
-scripts/      seed data, issue kiosk keys
-seed/         demo store (JSON)
-hardware/     Arduino Bluetooth beacon + serial bridge
+  routers/    public, places, route, phone, kiosk, ws, demo
+migrations/   Alembic migrations
+scripts/      migrate, seed, kiosk keys, data imports
+seed/         demo stores and menu photos
+hardware/     ESP32 BLE beacon, position boards, USB bridge
+deploy/       production config
 tests/        pytest
-docs/         overview, map, hardware, API, roadmap
+docs/         API, hardware, deployment, roadmap
 ```
-
-The web frontend lives in its own repo and calls this API cross-origin (`CORS_ORIGINS`).
 
 ## Demo mode
 
-Browsers can't read the kiosk's Bluetooth broadcast, so demo mode adds shortcuts
-(`GET /kiosks/{id}/token`, `POST /proximity`, `ws://HOST/ws/proximity`).
-They let anyone pair remotely, so they are off unless:
+Browsers can't read Bluetooth broadcasts, so demo mode adds pairing shortcuts
+(`GET /kiosks/{id}/token`, `POST /proximity`, `ws://HOST/ws/proximity`) and
+simulated card payment. Anyone can pair remotely with it, so it stays off unless:
 
 ```powershell
 $env:DEMO_MODE = "1"; .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 0.0.0.0
@@ -73,17 +79,13 @@ $env:DEMO_MODE = "1"; .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 
 
 Never enable demo mode on a real deployment.
 
-Arduino beacon setup: [docs/hardware.md](docs/hardware.md).
-
 ## Docs
 
 - [Overview](docs/overview.md)
-- [Map](docs/map.md)
-- [Hardware](docs/hardware.md)
 - [API reference](docs/api.md)
+- [Place search](docs/place-search.md)
+- [Hardware](docs/hardware.md)
+- [Migrations](docs/migrations.md)
+- [Production deployment](docs/production-deployment.md)
 - [Roadmap](docs/roadmap.md)
 - [Contributing](CONTRIBUTING.md)
-
-Settings come from environment variables. See [.env.example](.env.example).
-
-Existing database? Follow [migration adoption](docs/migrations.md) before upgrading.

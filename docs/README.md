@@ -3,11 +3,14 @@
 Galjido helps people check store accessibility and order from their own phone.
 The backend handles store data, kiosk pairing, carts, staff help and order updates.
 
-- **[API reference](api.md):** every endpoint, its Python function, inputs, results and live events.
-- **[What to work on](roadmap.md):** current gaps and a short priority list.
 - [Overview](overview.md): what Galjido is, who it's for, how the parts fit
+- [API reference](api.md): every endpoint, its inputs, results and live events
+- [Place search](place-search.md): public accessibility records and venue search
 - [Map](map.md): disability-specific maps and the store data behind them
-- [Hardware](hardware.md): kiosk Bluetooth beacon and serial bridge
+- [Hardware](hardware.md): ESP32 BLE beacon, position boards and USB bridge
+- [Migrations](migrations.md): schema versions and adopting an existing database
+- [Production deployment](production-deployment.md): the EC2 host and menu photo uploads
+- [Roadmap](roadmap.md): what's left before a pilot
 
 ## Where the code lives
 

@@ -2,8 +2,8 @@
   "_comment": "Demo data for one pilot cafe. Prices, location and accessibility values are PLACEHOLDERS: replace them after visiting the real store.",
   "storeId": "gist-cafe",
   "store": {
-    "name": "GIST 카페 (데모)",
-    "nameEn": "GIST Cafe (demo)",
+    "name": "GIST 카페 이든",
+    "nameEn": "GIST Cafe E:DUEN",
     "addressEn": "123 Cheomdangwagi-ro, Buk-gu, Gwangju (GIST)",
     "address": "광주광역시 북구 첨단과기로 123 (GIST)",
     "location": { "lat": 35.2286, "lng": 126.8436 },
@@ -25,7 +25,7 @@
     },
     "indoorDirections": "TODO: e.g. 입구로 들어오면 키오스크는 오른쪽, 카운터는 정면에 있습니다.",
     "pickupLocation": "TODO: e.g. 카운터 오른쪽 낮은 선반, 높이 약 75cm",
-    "imageUrl": null,
+    "imageUrl": "/media/stores/gist-cafe-eden.png",
     "phone": null,
     "hours": null,
     "hoursEn": null

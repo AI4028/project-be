@@ -28,7 +28,7 @@ A visit has three stages. Galjido covers each one.
 | --- | --- | --- |
 | Access | Can I get in? | A map for the user's disability type: entrance, steps, elevator, floor. Geofencing tells them when they reach a store. |
 | Ordering method | How do I order here? | The store's ordering methods: kiosk, phone, staff. |
-| Ordering | Can I actually order? | The phone pairs with the kiosk over Bluetooth. The user orders on their phone, by touch or voice, and the kiosk shows it live. |
+| Ordering | Can I actually order? | The user orders from their own phone, straight from the store's menu, and staff see the cart and order live. A Bluetooth beacon on the kiosk guides them to it. |
 
 ## System
 
@@ -44,7 +44,7 @@ flowchart LR
 | --- | --- | --- |
 | API | this repo | FastAPI, SQLAlchemy, SQLite (PostgreSQL in production), WebSocket |
 | App | [project-fe](https://github.com/AI4028/project-fe) | Expo (React Native) for Android, iOS and web |
-| Beacon | [hardware](hardware.md) | Arduino, ZS-040 Bluetooth module |
+| Beacon | [hardware](hardware.md) | XIAO ESP32-C3 BLE beacon and position boards |
 
 Pairing and ordering step by step: [README](../README.md#how-it-works).
 Endpoints: [api.md](api.md).
