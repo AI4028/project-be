@@ -82,3 +82,31 @@ Placement and setup:
 In simulation, the position inside the triangle is within about 1 m and the arrow
 within about 5–15°. Outside the triangle, the app reports that the position is
 unsure and falls back to one-board guidance.
+
+## Second cafe on another floor
+
+A building can have two cafes on different floors, each with its own three boards.
+Every board name carries its kiosk id, so the phone can tell the sets apart:
+
+| Cafe | Floor | Kiosk board | Position boards |
+| --- | --- | --- | --- |
+| GIST 카페 이든 (`gist-cafe`) | 1 | `LKGK01…` | `LAGK01B`, `LAGK01C` |
+| GIST 2층 카페 (`gist-cafe-2f`) | 2 | `LKGK02…` | `LAGK02B`, `LAGK02C` |
+
+Set up the second cafe:
+
+1. Load it and issue its kiosk key:
+   `python -m scripts.seed seed/gist-cafe-2f.json`, then
+   `python -m scripts.create_kiosk GK02`.
+2. Kiosk board: flash `galjido_ble_beacon` as for the first cafe, and run the
+   bridge with the **GK02** key (`$env:KIOSK_API_KEY`). The bridge reads the kiosk
+   id from the key, so the board broadcasts `LKGK02…`.
+3. Position boards: in `galjido_ble_anchor`, set `KIOSK_ID` to `"GK02"`, then flash
+   one board with `ANCHOR_LETTER 'B'` and one with `'C'`.
+4. Sign in to `/kiosk-boards` with the GK02 key and save that cafe's distances,
+   direction and calibration.
+
+The floor comes from the store's `accessibility.floor` and is returned by
+`GET /kiosks/{id}` as `floor`. The phone decides which floor it is on from which
+cafe's boards it hears more strongly: concrete floors cut the signal by roughly
+10–20 dB.

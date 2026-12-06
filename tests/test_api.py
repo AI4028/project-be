@@ -626,3 +626,20 @@ def test_board_layout_is_checked_and_needs_the_kiosk_key(env):
     bad_heading = {**BOARDS, "forwardHeading": 360}
     assert env.client.put("/kiosk/boards", json=bad_heading, headers=env.kiosk).status_code == 400
     assert env.client.get("/kiosks/GK01").json()["boards"] is None
+
+
+def test_a_second_cafe_on_another_floor_has_its_own_kiosk(env):
+    import json
+    from pathlib import Path
+
+    from scripts.seed import load_store
+
+    second = json.loads((Path(__file__).resolve().parent.parent / "seed" / "gist-cafe-2f.json").read_text(encoding="utf-8"))
+    with env.db() as db:
+        load_store(db, second)
+        db.commit()
+    first = env.client.get("/kiosks/GK01").json()
+    upstairs = env.client.get("/kiosks/GK02").json()
+    assert (first["storeId"], first["floor"], first["storeName"]) == ("gist-cafe", 1, "GIST 카페 이든")
+    assert (upstairs["storeId"], upstairs["floor"]) == ("gist-cafe-2f", 2)
+    assert upstairs["storeName"] == "GIST 2층 카페 (데모)"
