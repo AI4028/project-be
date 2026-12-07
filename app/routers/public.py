@@ -92,5 +92,9 @@ def get_kiosk(kiosk_id: str, db: Session = Depends(get_db)) -> dict[str, Any]:
     kiosk = db.get(Kiosk, kiosk_id)
     if kiosk is None:
         raise AppError("kiosk-not-found", "Kiosk not found.")
+    store = db.get(Store, kiosk.store_id)
+    floor = (store.accessibility or {}).get("floor") if store else None
     return {"kioskId": kiosk.id, "storeId": kiosk.store_id, "name": kiosk.name, "nameEn": kiosk.name_en,
+            "storeName": store.name if store else None, "storeNameEn": store.name_en if store else None,
+            "floor": floor if isinstance(floor, int) and not isinstance(floor, bool) else None,
             "boards": kiosk.board_layout}

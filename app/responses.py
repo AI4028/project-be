@@ -54,6 +54,11 @@ class KioskOut(CamelModel):
     store_id: str
     name: str | None
     name_en: str | None
+    # The store's name and floor, so a phone that hears a kiosk's boards knows which
+    # cafe and floor it is near (two cafes can share a building).
+    store_name: str | None = None
+    store_name_en: str | None = None
+    floor: int | None = None
     boards: BoardLayoutOut | None = None
 
 

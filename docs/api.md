@@ -29,7 +29,7 @@ Functions: [main.py](../app/main.py), [public.py](../app/routers/public.py).
 | `GET /stores` | `list_stores` | All stores, sorted by name, without menus. |
 | `GET /stores/nearby` | `nearby_stores` | Required `lat`, `lng`; optional `radiusM` (default 2000, range 1–20000). Stores without menus, nearest first, with `distanceM` and `insideGeofence`. |
 | `GET /stores/{store_id}` | `get_store` | One store with accessibility info, ordering methods, kiosk features, indoor directions and full menu. |
-| `GET /kiosks/{kiosk_id}` | `get_kiosk` | `kioskId`, `storeId`, `name`, `nameEn`, `boards` (the Bluetooth board layout from `PUT /kiosk/boards`, or `null`). |
+| `GET /kiosks/{kiosk_id}` | `get_kiosk` | `kioskId`, `storeId`, `name`, `nameEn`, `storeName`, `storeNameEn`, `floor` (the store's `accessibility.floor`, or `null`), `boards` (the Bluetooth board layout from `PUT /kiosk/boards`, or `null`). |
 
 Nearby search accepts latitude −90 to 90 and longitude −180 to 180.
 It uses the location sent by the client; it does not track the phone.

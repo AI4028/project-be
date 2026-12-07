@@ -20,6 +20,7 @@ python -m venv .venv
 
 - `scripts.seed` loads the demo cafe with its menu, accessibility details and kiosk `GK01`.
   Add the three sample stores with `--missing-only seed\development-stores.json`.
+  For the two-floor kiosk finder, also load `seed\gist-cafe-2f.json` (kiosk `GK02`, 2층).
 - `scripts.create_kiosk` prints the kiosk key once. Save it; the staff screen asks for it.
 - Data lives in `galjido.db` (SQLite). Delete it to start over.
 - Settings come from environment variables; see [.env.example](.env.example).
